@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: returnguard
+  labels:
+    app: returnguard
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/managed-by: kubectl

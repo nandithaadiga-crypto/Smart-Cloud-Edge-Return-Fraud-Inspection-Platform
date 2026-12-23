@@ -1,0 +1,104 @@
+# =============================================================
+# Vision Service (Python / FastAPI) — Deployment
+# Higher resource limits due to ML workload
+# =============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vision-service
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: vision-service
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: returnguard
+      app.kubernetes.io/component: vision-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: returnguard
+        app.kubernetes.io/component: vision-service
+        app.kubernetes.io/version: "1.0.0"
+    spec:
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: vision-service
+          image: returnguard/vision-service:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: NODE_ENV
+            - name: PORT
+              value: "8000"
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: LOG_LEVEL
+            - name: REDIS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: REDIS_URL
+            - name: CONFIDENCE_THRESHOLD
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: CONFIDENCE_THRESHOLD
+            - name: MAX_IMAGE_SIZE_MB
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: MAX_IMAGE_SIZE_MB
+            - name: WORKERS
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: WORKERS
+            - name: MODEL_CACHE_DIR
+              value: /app/models
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 40
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 3
+          volumeMounts:
+            - name: model-cache
+              mountPath: /app/models
+      volumes:
+        - name: model-cache
+          emptyDir:
+            sizeLimit: 2Gi

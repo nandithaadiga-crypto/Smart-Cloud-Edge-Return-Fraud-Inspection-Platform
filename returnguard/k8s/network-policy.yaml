@@ -1,0 +1,228 @@
+# =============================================================
+# NetworkPolicy — ReturnGuard Zero-Trust Internal Networking
+#
+# Rules enforced:
+#  1. Only gateway can call verification, vision, audit services
+#  2. Only services (gateway, verification, audit) can reach redis
+#  3. Only postgres can be reached by gateway, verification
+#  4. Frontend can only call gateway
+#  5. All pods deny all ingress by default unless explicitly allowed
+# =============================================================
+
+# -----------------------------------------
+# Default deny-all ingress in namespace
+# -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# -----------------------------------------
+# Allow Ingress Controller → frontend
+# -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-to-frontend
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: frontend
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+# -----------------------------------------
+# Allow Ingress Controller → gateway
+# Allow frontend → gateway
+# -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-gateway
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: gateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 3000
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: frontend
+      ports:
+        - protocol: TCP
+          port: 3000
+---
+# -----------------------------------------
+# Allow gateway → verification-service
+# -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gateway-to-verification
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: verification-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: gateway
+      ports:
+        - protocol: TCP
+          port: 3001
+---
+# -----------------------------------------
+# Allow gateway → vision-service
+# -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gateway-to-vision
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: vision-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: gateway
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+# -----------------------------------------
+# Allow gateway → audit-service
+# -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gateway-to-audit
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: audit-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: gateway
+      ports:
+        - protocol: TCP
+          port: 3002
+---
+# -----------------------------------------
+# Allow services → redis
+# (gateway, verification, vision, audit)
+# -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-services-to-redis
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: redis
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  - gateway
+                  - verification-service
+                  - vision-service
+                  - audit-service
+      ports:
+        - protocol: TCP
+          port: 6379
+---
+# -----------------------------------------
+# Allow services → postgres
+# (gateway, verification)
+# -----------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-services-to-postgres
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values:
+                  - gateway
+                  - verification-service
+      ports:
+        - protocol: TCP
+          port: 5432

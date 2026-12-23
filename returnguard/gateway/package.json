@@ -1,0 +1,27 @@
+{
+  "name": "returnguard-gateway",
+  "version": "1.0.0",
+  "description": "ReturnGuard API Gateway with JWT auth, rate limiting, and routing",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "express-rate-limit": "^7.1.5",
+    "express-jwt": "^8.4.1",
+    "jsonwebtoken": "^9.0.2",
+    "http-proxy-middleware": "^2.0.6",
+    "helmet": "^7.1.0",
+    "cors": "^2.8.5",
+    "morgan": "^1.10.0",
+    "dotenv": "^16.3.1",
+    "redis": "^4.6.11",
+    "uuid": "^9.0.1",
+    "winston": "^3.11.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}

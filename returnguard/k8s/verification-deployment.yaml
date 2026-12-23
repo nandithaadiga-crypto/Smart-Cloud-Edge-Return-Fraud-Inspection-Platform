@@ -1,0 +1,94 @@
+# =============================================================
+# Verification Service — Deployment
+# =============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: verification-service
+  namespace: returnguard
+  labels:
+    app.kubernetes.io/name: returnguard
+    app.kubernetes.io/component: verification-service
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: returnguard
+      app.kubernetes.io/component: verification-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: returnguard
+        app.kubernetes.io/component: verification-service
+        app.kubernetes.io/version: "1.0.0"
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: verification-service
+          image: returnguard/verification-service:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3001
+              name: http
+          env:
+            - name: NODE_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: NODE_ENV
+            - name: PORT
+              value: "3001"
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: LOG_LEVEL
+            - name: REDIS_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: REDIS_URL
+            - name: SERIAL_BLACKLIST_CACHE_TTL
+              valueFrom:
+                configMapKeyRef:
+                  name: returnguard-config
+                  key: SERIAL_BLACKLIST_CACHE_TTL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: returnguard-secrets
+                  key: JWT_SECRET
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: returnguard-secrets
+                  key: DATABASE_URL_FULL
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 3001
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 3001
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
